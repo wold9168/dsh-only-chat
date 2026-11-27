@@ -72,6 +72,16 @@ hides the entry and the Settings section; existing logs stay put.
 
 ## Install
 
+From GitHub — this package ships plain JS with no build step, so nothing runs at install time and
+pnpm's build-script allowance is not needed:
+
+```sh
+dsh plugin --profile <your-profile> add github:wold9168/dsh-only-chat#v0.1.0
+```
+
+Pin the commit (or the tag) you want to keep: an unpinned `add github:…` follows the default branch,
+so a later push changes what actually runs.
+
 From a checkout:
 
 ```sh
@@ -155,6 +165,9 @@ refuse more tools, add their names to `REFUSED_TOOLS` in `index.js`.
   agent cannot erase your history.
 
 ## Chinese summary / 中文说明
+
+安装：`dsh plugin --profile <你的profile> add github:wold9168/dsh-only-chat#v0.1.0`（包是纯 JS，安装时没有
+任何脚本要跑，所以不需要 pnpm 的 build 授权；`#v0.1.0` 那个锁定要写上，不锁定就跟默认分支走）。
 
 安装启用后，侧边栏会出现「仅聊天」入口。点一下立刻开始一段不绑定工作区的对话（点第二次会复用还没写过内容
 的空聊天），聊天在主面板打开，沿用宿主的输入框与模型选择器。
