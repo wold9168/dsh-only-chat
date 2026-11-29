@@ -614,9 +614,11 @@ div:has(> [data-slot] > .oc-marker) > button[aria-haspopup="menu"]{display:none}
       const start = React.useCallback(async () => {
         setError(null)
         try {
-          const opened = await call('open', {}, t)
+          // State and open run together: the mode flip only needs chatDirectory
+          // from state, and the Host answers it from the cached roster, so the
+          // list does not have to wait behind the open round trip.
+          const [opened] = await Promise.all([call('open', {}, t), loadState()])
           ctx.uiWorkspace.openSession(opened.sessionId)
-          await loadState()
         } catch (failure) {
           setError(`${t('startFailed')} ${messageOf(failure)}`)
         }

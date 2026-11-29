@@ -145,15 +145,33 @@ export async function apply(ctx, config) {
   }
 
   /**
-   * Every chat this plugin owns, minus archived ones: kept (pinned) chats first,
-   * then the most recently active, which is the order both lists render.
+   * Which persisted Sessions are chats, discovered once and reused until a chat
+   * is created or torn down. The discovery scan is the expensive part — the
+   * persistence backend walks every project directory and reads one generation
+   * header per Session — so the routes that run back to back (enter then state,
+   * open then prune) must not each repeat it. Decoration below (activity, pins,
+   * blank) stays per-call, which is cheap.
    */
-  const listChats = async () => {
+  let roster = null
+  const scanRoster = async () => {
     const headers = new Map()
     for (const session of ctx.sessions.list()) if (isChatHeader(session.header)) headers.set(session.id, session.header)
     for (const snapshot of await ctx.sessionPersistence.list()) {
       if (isChatHeader(snapshot.header) && !headers.has(snapshot.header.id)) headers.set(snapshot.header.id, snapshot.header)
     }
+    roster = headers
+    return headers
+  }
+  const invalidateRoster = () => {
+    roster = null
+  }
+
+  /**
+   * Every chat this plugin owns, minus archived ones: kept (pinned) chats first,
+   * then the most recently active, which is the order both lists render.
+   */
+  const listChats = async () => {
+    const headers = roster ?? await scanRoster()
     const archived = new Set(ctx.workspaceRegistry.archivedSessionIds)
     const pinned = new Set(ctx.workspaceRegistry.pinnedSessionIds)
     const chats = []
@@ -219,6 +237,7 @@ export async function apply(ctx, config) {
       await ctx.workspaceRegistry.unarchiveSession(sessionId).catch(() => undefined)
     }
     await clearProjectionCache(ctx, sessionId)
+    invalidateRoster()
     if (session === undefined) notifyClients(ctx, sessionId)
     return removed
   }
@@ -303,6 +322,7 @@ export async function apply(ctx, config) {
     const reusable = findReusable()
     if (reusable !== undefined) return { sessionId: reusable, reused: true, removed: [] }
     const created = await ctx.sessionController.create({ workspaceId: workspace.id })
+    invalidateRoster()
     const removed = await prune(created.sessionId)
     return { sessionId: created.sessionId, reused: false, removed }
   }
@@ -446,6 +466,10 @@ export async function apply(ctx, config) {
   ctx.effect(() => ctx.on('agent/created', ({ agent }) => {
     if (agent.session === undefined || !isChatHeader(agent.session.header)) return
     try {
+      // The live registry already had this chat or not; either way the cached
+      // roster may predate it, so the next list rechecks instead of trusting
+      // a scan made before the Session existed.
+      invalidateRoster()
       applyReadOnly(agent)
     } catch (error) {
       ctx.logger.warn(`only-chat: could not make "${agent.id}" read-only: ${messageOf(error)}`)
