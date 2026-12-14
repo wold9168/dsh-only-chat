@@ -415,9 +415,22 @@ export async function apply(ctx, config) {
     // `restrict` removes the registered ones from the catalog; the guard is the
     // part that holds for a tool that registers after this point, such as an MCP
     // server connecting later.
+    //
+    // The flat executor's `ctx.tools.definitions()` was removed in v0.2.3-alpha.2;
+    // `getAll()` is the registry's replacement. A PTC root lists only its program
+    // entry, so on one of those the guard is the whole protection — hence the try:
+    // failing to read the catalog must never skip the guard below.
     const tools = agent.ctx?.tools
     if (tools === undefined) return
-    const registered = ctx.tools.definitions().map((definition) => definition.name).filter(isRefusedTool)
+    let registered = []
+    try {
+      const offered = typeof ctx.tools.getAll === 'function'
+        ? ctx.tools.getAll()
+        : (ctx.tools.definitions?.() ?? [])
+      registered = offered.map((definition) => definition.name).filter(isRefusedTool)
+    } catch {
+      // A scope with no readable root still gets the guard below.
+    }
     if (registered.length > 0) {
       try {
         tools.restrict({ deny: registered })

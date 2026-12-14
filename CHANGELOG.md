@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.1
+
+- Runs on DeepSeek Harness 0.3.0-rc.2. `ctx.tools.definitions()` went away with the flat tool
+  executor in v0.2.3-alpha.2; the read-only layer now reads the catalog through `ctx.tools.getAll()`
+  and keeps the old call only as a fallback. On 0.3.0 the old call threw inside the chat-start
+  handler, which logged a warning and left the chat's Agent scope unrestricted: the permission preset
+  was still pinned, but a tool that writes (`write`, MCP servers, the profile editors) was no longer
+  refused at execution time.
+- Reading the catalog can no longer skip the guard: a PTC root lists only its program entry, and a
+  scope with no readable root now still gets the execution-time guard.
+- Development dependencies follow what this release vendors: `@deepseek-ai/cordis` 4.2.0 and
+  `@deepseek-ai/schemastery` 3.20.0. `engines.dsh` stays `>=0.2.2-rc.1 <0.4.0-0`.
+
 ## 0.1.0
 
 - Sidebar entry `Only Chat` (仅聊天): one click starts or reuses a chat and opens it in the main panel.
