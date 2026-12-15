@@ -1,0 +1,73 @@
+# Forgejo Actions workflow for dsh-only-chat.
+#
+# Forgejo picks the first workflow directory that exists (.forgejo/workflows, then
+# .gitea/workflows, then .github/workflows) and reads only that one, so this file
+# is what the Forgejo instance runs while GitHub keeps running
+# .github/workflows/check.yml.
+#
+# Nothing here uses a JavaScript action. The GitHub workflow's
+# `actions/setup-node@v4` asks api.github.com and nodejs.org for a Node build;
+# neither is reachable from this runner (the job sat for an hour on
+# "Request timeout: /repos/actions/node-versions/git/trees/main"), and the job
+# image already ships Node and git. The checkout is a plain git fetch, the checks
+# are plain `node` invocations.
+
+name: check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    # `ubuntu-latest` is the label this instance's runner answers to; the job still
+    # runs in the node image below, so no setup-node step is needed.
+    runs-on: ubuntu-latest
+    container:
+      image: node:22-bookworm
+    steps:
+      - name: Check out the repository
+        run: |
+          rm -rf /tmp/src
+          git init -q /tmp/src
+          cd /tmp/src
+          git remote add origin "${GIT_URL}"
+          git fetch --no-tags --depth 1 origin "+${GIT_SHA}:refs/remotes/origin/head-check"
+          git checkout --detach refs/remotes/origin/head-check
+          git log -1 --format='%H %s'
+        env:
+          GIT_URL: ${{ github.server_url }}/${{ github.repository }}.git
+          GIT_SHA: ${{ github.sha }}
+
+      - name: Syntax check both halves
+        run: |
+          cd /tmp/src
+          node --version
+          node --check index.js
+          node --check client.js
+          echo "syntax ok: index.js, client.js"
+
+      - name: Validate manifests and locale files
+        run: |
+          cd /tmp/src
+          node -e "
+            const fs = require('node:fs');
+            const manifest = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            for (const file of manifest.files) {
+              if (file.includes('*')) continue;
+              if (!fs.existsSync(file)) throw new Error('declared file missing: ' + file);
+            }
+            for (const locale of ['locale/en.json', 'locale/zh.json']) {
+              const meta = JSON.parse(fs.readFileSync(locale, 'utf8')).meta;
+              if (!meta || typeof meta.title !== 'string' || typeof meta.description !== 'string') {
+                throw new Error('locale meta incomplete: ' + locale);
+              }
+              if (meta.detail !== undefined && !fs.existsSync(meta.detail)) {
+                throw new Error('declared detail document missing: ' + meta.detail);
+              }
+            }
+            const icon = fs.readFileSync('icon.svg', 'utf8');
+            if (!icon.includes('<svg') || icon.length > 256 * 1024) throw new Error('icon.svg is not a usable SVG');
+          "
+          echo "manifest and locale checks ok"
