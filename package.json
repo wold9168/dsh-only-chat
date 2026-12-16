@@ -1,13 +1,12 @@
 {
   "name": "dsh-only-chat",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Only Chat for DeepSeek Harness: a sidebar entry that chats with any model without a workspace. Local files stay read-only, and only the newest maxChats chats are kept.",
   "type": "module",
   "main": "index.js",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
-    "./guard": "./guard.js",
     "./icon": "./icon.svg",
     "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json"
@@ -15,7 +14,6 @@
   "files": [
     "index.js",
     "client.js",
-    "guard.js",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
@@ -25,7 +23,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "check": "node --check index.js && node --check client.js && node --check guard.js"
+    "check": "node --check index.js && node --check client.js"
   },
   "dsh": {
     "bundle": {
@@ -52,8 +50,8 @@
     "@deepseek-ai/schemastery": ">=3.18.4 <4"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "^4.0.4",
-    "@deepseek-ai/schemastery": ">=3.18.4 <4"
+    "@deepseek-ai/cordis": "^4.2.0",
+    "@deepseek-ai/schemastery": "^3.20.0"
   },
   "keywords": [
     "deepseek-harness",
